@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Multimodal Coach v1.0 — Studio</title>
+  <style>
+    :root {
+      --bg-obsidian: #070709;
+      --bg-panel: #101015;
+      --bg-elevated: #17171f;
+      --border: #262632;
+      --border-strong: #3a1a20;
+      --crimson: #dc2626;
+      --crimson-bright: #ef4444;
+      --crimson-dim: rgba(220, 38, 38, 0.16);
+      --text-primary: #f4f4f6;
+      --text-muted: #9ca3af;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at top right, rgba(220, 38, 38, 0.12), transparent 45%), var(--bg-obsidian);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10, 10, 14, 0.92);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 0.95rem;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #52525b;
+      transition: all 0.2s ease;
+    }
+    .live-dot.connected {
+      background: var(--crimson-bright);
+      box-shadow: 0 0 12px var(--crimson-bright);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(1.25); }
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+    .pill.accent {
+      border-color: var(--border-strong);
+      background: var(--crimson-dim);
+      color: #fca5a5;
+    }
+    .pill.ok {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 22px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .session-bar {
+      display: grid;
+      grid-template-columns: 200px 1fr auto auto;
+      gap: 10px;
+      padding: 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    select, input[type="text"], textarea {
+      background: var(--bg-obsidian);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    select:focus, input[type="text"]:focus, textarea:focus {
+      border-color: var(--crimson-bright);
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    button:hover { border-color: #52525b; background: #20202b; }
+    button:active { transform: translateY(1px); }
+
+    button.primary {
+      background: var(--crimson);
+      border-color: var(--crimson-bright);
+      color: #fff;
+    }
+    button.primary:hover { background: #b91c1c; }
+
+    button.recording {
+      background: rgba(220, 38, 38, 0.25);
+      border-color: var(--crimson-bright);
+      color: #fecaca;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #d4d4d8;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    textarea.code-input {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      min-height: 125px;
+      resize: vertical;
+    }
+
+    textarea.transcript-input {
+      min-height: 82px;
+      resize: vertical;
+    }
+
+    canvas#whiteboard {
+      width: 100%;
+      height: 220px;
+      background: #09090d;
+      border: 1px dashed #343444;
+      border-radius: 8px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .rubric-overall {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.2), rgba(23, 23, 31, 0.9));
+      border: 1px solid var(--border-strong);
+    }
+    .rubric-overall .score-num {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .meter-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .meter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .meter-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #d4d4d8;
+    }
+    .meter-label span:last-child {
+      font-family: var(--font-mono);
+      color: #fca5a5;
+    }
+    .meter-track {
+      height: 8px;
+      background: #1c1c26;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #991b1b, #ef4444);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .signal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .signal-box {
+      background: var(--bg-obsidian);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+    .signal-box .k {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    .signal-box .v {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-top: 2px;
+      color: var(--text-primary);
+    }
+
+    .feed {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .nudge-item {
+      border-radius: 9px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-obsidian);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .nudge-item.warning { border-left: 3px solid var(--crimson-bright); }
+    .nudge-item.positive { border-left: 3px solid var(--emerald); }
+    .nudge-item.info { border-left: 3px solid var(--amber); }
+
+    .nudge-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .nudge-msg {
+      font-size: 0.86rem;
+      color: var(--text-primary);
+    }
+
+    .transcript-log {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      background: var(--bg-obsidian);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      max-height: 92px;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .session-bar { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="liveDot" class="live-dot"></span>
+      <span>LIVE MULTIMODAL COACH</span>
+      <span class="pill accent">v1.0 STANDALONE</span>
+    </div>
+    <div class="pill-row">
+      <span id="wsStatusPill" class="pill">WS: OFFLINE</span>
+      <span id="latencyPill" class="pill ok">LATENCY: -- ms</span>
+      <span id="percentilePill" class="pill">p50: -- | p95: --</span>
+      <button id="pingBtn" type="button">Ping WS</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="session-bar">
+      <select id="modeSelect" aria-label="Coaching Mode">
+        <option value="system_design">System Design</option>
+        <option value="dsa_coding">DSA &amp; Live Coding</option>
+        <option value="behavioral">Behavioral (STAR)</option>
+      </select>
+      <input id="promptInput" type="text" placeholder="Interview prompt (leave blank for mode default)" />
+      <button id="startSessionBtn" class="primary" type="button">Start Live Session</button>
+      <span id="sessionIdPill" class="pill">SID: --</span>
+    </section>
+
+    <section class="workspace">
+      <div class="column">
+        <!-- Voice / Transcript Stream -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Voice &amp; Transcript Stream</span>
+            <div class="toolbar">
+              <button id="micBtn" type="button">Start Mic (Web Speech)</button>
+              <button id="sendTranscriptBtn" class="primary" type="button">Stream Chunk</button>
+            </div>
+          </div>
+          <textarea
+            id="transcriptInput"
+            class="transcript-input"
+            placeholder="Speak with mic or type an explanation chunk (Ctrl+Enter to stream)... e.g., First let's clarify requirements: 10M DAU, under 100ms latency using WebSockets, Redis Pub/Sub, and CRDTs."
+          ></textarea>
+          <div id="transcriptLog" class="transcript-log">Cumulative transcript will appear here once streaming starts.</div>
+        </div>
+
+        <!-- Whiteboard & Vision Frame Capture -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Whiteboard Canvas &amp; Frame Stream</span>
+            <div class="toolbar">
+              <input id="frameFileInput" type="file" accept="image/*" style="display:none" />
+              <button id="uploadFrameBtn" type="button">Upload Image</button>
+              <button id="clearCanvasBtn" type="button">Clear Board</button>
+              <button id="sendCanvasBtn" class="primary" type="button">Stream Snapshot</button>
+            </div>
+          </div>
+          <canvas id="whiteboard" width="760" height="240"></canvas>
+        </div>
+
+        <!-- Live Code Pad -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Live Code Feedback Pad</span>
+            <div class="toolbar">
+              <select id="langSelect" aria-label="Code Language">
+                <option value="python">Python</option>
+                <option value="typescript">TypeScript</option>
+                <option value="go">Go</option>
+                <option value="java">Java</option>
+              </select>
+              <button id="sendCodeBtn" class="primary" type="button">Analyze Code</button>
+            </div>
+          </div>
+          <textarea id="codeInput" class="code-input" placeholder="Paste or type live interview code here..."></textarea>
+        </div>
+      </div>
+
+      <div class="column">
+        <!-- Live Rubric Telemetry -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Real-Time Rubric Scores</span>
+            <span id="providerPill" class="pill">ENGINE: LOCAL</span>
+          </div>
+          <div class="rubric-overall">
+            <div>
+              <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:#fca5a5;">Composite Score</div>
+              <div style="font-size:0.8rem;color:#d4d4d8;">Weighted by active interview mode</div>
+            </div>
+            <div id="overallScore" class="score-num">56.0</div>
+          </div>
+          <div class="meter-list">
+            <div class="meter-row">
+              <div class="meter-label"><span>Clarity &amp; Delivery</span><span id="valClarity">65.0</span></div>
+              <div class="meter-track"><div id="barClarity" class="meter-fill" style="width:65%"></div></div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-label"><span>Technical Depth</span><span id="valTech">55.0</span></div>
+              <div class="meter-track"><div id="barTech" class="meter-fill" style="width:55%"></div></div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-label"><span>Structure (STAR / Tradeoffs)</span><span id="valStructure">55.0</span></div>
+              <div class="meter-track"><div id="barStructure" class="meter-fill" style="width:55%"></div></div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-label"><span>Visual &amp; Diagram Alignment</span><span id="valVisual">50.0</span></div>
+              <div class="meter-track"><div id="barVisual" class="meter-fill" style="width:50%"></div></div>
+            </div>
+          </div>
+
+          <div class="signal-grid">
+            <div class="signal-box"><div class="k">Speaking Pace</div><div id="sigWpm" class="v">-- WPM</div></div>
+            <div class="signal-box"><div class="k">Filler Ratio</div><div id="sigFiller" class="v">-- %</div></div>
+            <div class="signal-box"><div class="k">Complexity Mentions</div><div id="sigBigO" class="v">0</div></div>
+            <div class="signal-box"><div class="k">Visual Change Delta</div><div id="sigDelta" class="v">--</div></div>
+          </div>
+        </div>
+
+        <!-- Streaming Coaching Nudge Feed -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Streaming Coaching Nudges</span>
+            <span id="eventCountPill" class="pill">0 EVENTS</span>
+          </div>
+          <div id="nudgeFeed" class="feed">
+            <div class="nudge-item info">
+              <div class="nudge-meta"><span>STUDIO READY</span><span>&lt; 250ms TARGET</span></div>
+              <div class="nudge-msg">Start a live session above to stream voice transcripts, whiteboard snapshots, or code over WebSockets.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      sessionId: null,
+      ws: null,
+      eventCount: 0,
+      transcriptHistory: [],
+      recognition: null,
+      isRecording: false,
+      drawing: false,
+      lastPt: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // Canvas drawing setup
+    const canvas = $("whiteboard");
+    const ctx = canvas.getContext("2d");
+    function resetCanvas() {
+      ctx.fillStyle = "#09090d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+    }
+    resetCanvas();
+
+    function getCanvasPoint(evt) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((evt.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((evt.clientY - rect.top) / rect.height) * canvas.height,
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      state.drawing = true;
+      state.lastPt = getCanvasPoint(e);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!state.drawing || !state.lastPt) return;
+      const pt = getCanvasPoint(e);
+      ctx.beginPath();
+      ctx.moveTo(state.lastPt.x, state.lastPt.y);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+      state.lastPt = pt;
+    });
+    window.addEventListener("pointerup", () => {
+      state.drawing = false;
+      state.lastPt = null;
+    });
+
+    function updateRubric(rubric) {
+      if (!rubric) return;
+      $("overallScore").textContent = Number(rubric.overall).toFixed(1);
+      $("valClarity").textContent = Number(rubric.clarity).toFixed(1);
+      $("barClarity").style.width = `${rubric.clarity}%`;
+      $("valTech").textContent = Number(rubric.technical_depth).toFixed(1);
+      $("barTech").style.width = `${rubric.technical_depth}%`;
+      $("valStructure").textContent = Number(rubric.structure).toFixed(1);
+      $("barStructure").style.width = `${rubric.structure}%`;
+      $("valVisual").textContent = Number(rubric.visual_alignment).toFixed(1);
+      $("barVisual").style.width = `${rubric.visual_alignment}%`;
+    }
+
+    function updateLatency(latencyMs, withinBudget, stats) {
+      if (typeof latencyMs === "number") {
+        const pill = $("latencyPill");
+        pill.textContent = `LATENCY: ${latencyMs.toFixed(1)} ms`;
+        pill.className = withinBudget === false ? "pill accent" : "pill ok";
+      }
+      if (stats) {
+        $("percentilePill").textContent = `p50: ${stats.p50_ms}ms | p95: ${stats.p95_ms}ms`;
+      }
+    }
+
+    function updateSignals(metrics) {
+      if (!metrics) return;
+      if (metrics.transcript) {
+        const t = metrics.transcript;
+        if (t.wpm != null) $("sigWpm").textContent = `${t.wpm} WPM`;
+        if (t.cumulative_filler_ratio != null) {
+          $("sigFiller").textContent = `${(t.cumulative_filler_ratio * 100).toFixed(1)}%`;
+        }
+        if (Array.isArray(t.complexity_mentions)) {
+          $("sigBigO").textContent = String(t.complexity_mentions.length);
+        }
+      }
+      if (metrics.frame && metrics.frame.valid) {
+        $("sigDelta").textContent = `${Number(metrics.frame.visual_change_score).toFixed(2)} (${metrics.frame.width}x${metrics.frame.height})`;
+      }
+    }
+
+    function pushNudges(nudges, eventType, latencyMs) {
+      const feed = $("nudgeFeed");
+      if (state.eventCount === 0) feed.innerHTML = "";
+      state.eventCount += 1;
+      $("eventCountPill").textContent = `${state.eventCount} EVENTS`;
+
+      (nudges || []).forEach((n) => {
+        const item = document.createElement("div");
+        item.className = `nudge-item ${n.severity || "info"}`;
+        item.innerHTML = `
+          <div class="nudge-meta">
+            <span>${(n.category || eventType || "COACH").toUpperCase()} &bull; ${(n.severity || "INFO").toUpperCase()}</span>
+            <span>${n.metric ? n.metric + " &bull; " : ""}${Number(latencyMs || 0).toFixed(1)}ms</span>
+          </div>
+          <div class="nudge-msg"></div>
+        `;
+        item.querySelector(".nudge-msg").textContent = n.message;
+        feed.prepend(item);
+      });
+    }
+
+    function setWsState(connected) {
+      $("liveDot").className = connected ? "live-dot connected" : "live-dot";
+      $("wsStatusPill").textContent = connected ? "WS: LIVE" : "WS: OFFLINE";
+      $("wsStatusPill").className = connected ? "pill ok" : "pill accent";
+    }
+
+    async function startSession() {
+      if (state.ws) {
+        state.ws.close();
+        state.ws = null;
+      }
+      const mode = $("modeSelect").value;
+      const prompt = $("promptInput").value.trim() || null;
+      const res = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, prompt }),
+      });
+      if (!res.ok) {
+        alert("Failed to create session");
+        return;
+      }
+      const data = await res.json();
+      state.sessionId = data.session_id;
+      state.eventCount = 0;
+      state.transcriptHistory = [];
+      $("sessionIdPill").textContent = `SID: ${data.session_id}`;
+      $("promptInput").value = data.prompt;
+      $("transcriptLog").textContent = "Session created. Ready to stream...";
+      $("nudgeFeed").innerHTML = "";
+      updateRubric(data.latest_rubric);
+
+      const wsProto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${wsProto}://${location.host}/ws/coach/${data.session_id}`);
+      state.ws = ws;
+
+      ws.onopen = () => setWsState(true);
+      ws.onclose = () => setWsState(false);
+      ws.onmessage = (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === "session_ready") {
+          $("providerPill").textContent = `ENGINE: ${(msg.provider || "local").toUpperCase()}`;
+          updateRubric(msg.rubric);
+          updateLatency(null, true, msg.latency_stats);
+        } else if (msg.type === "pong") {
+          updateLatency(msg.latency_ms, true, null);
+        } else if (msg.type === "coaching_update") {
+          updateRubric(msg.rubric);
+          updateLatency(msg.latency_ms, msg.within_budget, msg.latency_stats);
+          updateSignals(msg.metrics);
+          pushNudges(msg.nudges, msg.event_type, msg.latency_ms);
+        } else if (msg.type === "error") {
+          pushNudges([{ category: "structure", severity: "warning", message: msg.message }], "error", 0);
+        }
+      };
+    }
+
+    function sendWsFrame(type, payload) {
+      if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+        alert("Start a live session first.");
+        return false;
+      }
+      state.ws.send(JSON.stringify({ type, payload }));
+      return true;
+    }
+
+    function streamTranscript(textOverride) {
+      const text = (textOverride ?? $("transcriptInput").value).trim();
+      if (!text) return;
+      if (sendWsFrame("transcript", { text })) {
+        state.transcriptHistory.push(text);
+        $("transcriptLog").textContent = state.transcriptHistory.join(" ");
+        if (!textOverride) $("transcriptInput").value = "";
+      }
+    }
+
+    // Web Speech API capture
+    function toggleMic() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert("Web Speech API is unavailable in this browser. Use the manual transcript composer.");
+        return;
+      }
+      if (state.isRecording && state.recognition) {
+        state.recognition.stop();
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = "en-US";
+      rec.onstart = () => {
+        state.isRecording = true;
+        $("micBtn").textContent = "Stop Mic (Listening...)";
+        $("micBtn").classList.add("recording");
+      };
+      rec.onend = () => {
+        state.isRecording = false;
+        $("micBtn").textContent = "Start Mic (Web Speech)";
+        $("micBtn").classList.remove("recording");
+      };
+      rec.onresult = (event) => {
+        const result = event.results[event.results.length - 1];
+        if (result && result.isFinal) {
+          streamTranscript(result[0].transcript);
+        }
+      };
+      state.recognition = rec;
+      rec.start();
+    }
+
+    $("startSessionBtn").addEventListener("click", startSession);
+    $("pingBtn").addEventListener("click", () => sendWsFrame("ping", { client_ts: Date.now() }));
+    $("sendTranscriptBtn").addEventListener("click", () => streamTranscript());
+    $("transcriptInput").addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") streamTranscript();
+    });
+    $("micBtn").addEventListener("click", toggleMic);
+    $("clearCanvasBtn").addEventListener("click", resetCanvas);
+    $("sendCanvasBtn").addEventListener("click", () => {
+      const dataUrl = canvas.toDataURL("image/png");
+      sendWsFrame("frame", { frame_base64: dataUrl });
+    });
+    $("uploadFrameBtn").addEventListener("click", () => $("frameFileInput").click());
+    $("frameFileInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        sendWsFrame("frame", { frame_base64: String(reader.result) });
+      };
+      reader.readAsDataURL(file);
+    });
+    $("sendCodeBtn").addEventListener("click", () => {
+      const code = $("codeInput").value.trim();
+      if (!code) return;
+      sendWsFrame("code", { code, language: $("langSelect").value });
+    });
+
+    // Auto-start a default session on load for instant out-of-the-box studio experience
+    startSession().catch(() => {});
+  </script>
+</body>
+</html>
